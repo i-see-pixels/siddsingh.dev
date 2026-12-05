@@ -5,6 +5,7 @@ import { Maximize2Icon } from "lucide-react"
 import Link from "next/link"
 import { useTheme } from "next-themes"
 import { useEffect, useId, useRef, useState } from "react"
+import { polishSvg } from "@/features/tools/mermaid-previewer/polish"
 import { sanitizeSvg } from "@/features/tools/mermaid-previewer/sanitize"
 import { mermaidWorkspaceHref } from "@/features/tools/mermaid-previewer/share"
 import { mermaidConfig } from "@/features/tools/mermaid-previewer/theme"
@@ -29,7 +30,7 @@ export function MermaidDiagram({ code }: { code: string }) {
 				const { default: mermaid } = await import("mermaid")
 				mermaid.initialize(mermaidConfig(resolvedTheme === "dark"))
 				const { svg } = await mermaid.render(`${baseId}-${counter.current++}`, code)
-				if (!cancelled) setState({ status: "ready", svg: sanitizeSvg(svg) })
+				if (!cancelled) setState({ status: "ready", svg: polishSvg(sanitizeSvg(svg)) })
 			} catch {
 				if (!cancelled) setState({ status: "error" })
 			}
