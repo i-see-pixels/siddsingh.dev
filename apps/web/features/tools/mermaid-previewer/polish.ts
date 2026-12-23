@@ -56,11 +56,12 @@ function centreLabel(node: SVGGElement) {
 	const box = shape.getBBox()
 	const t = text.getBBox()
 	if (!t.width) return
-	setTranslate(
-		label,
-		box.x + box.width / 2 - (t.x + t.width / 2),
-		box.y + box.height / 2 - (t.y + t.height / 2),
-	)
+	// getBBox ignores the shape's own transform, which is how Mermaid positions
+	// diamonds, hexagons, cylinders and other non-rectangular shapes.
+	const middle = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2)
+	const matrix = shape.transform.baseVal.consolidate()?.matrix
+	const centre = matrix ? middle.matrixTransform(matrix) : middle
+	setTranslate(label, centre.x - (t.x + t.width / 2), centre.y - (t.y + t.height / 2))
 }
 
 function polishClassBox(node: SVGGElement) {
