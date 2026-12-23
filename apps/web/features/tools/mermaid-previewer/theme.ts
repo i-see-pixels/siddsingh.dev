@@ -32,7 +32,7 @@ const palettes = {
 		cluster: "#111a2b",
 		clusterBorder: "#334155",
 		muted: "#1b2538",
-		shadow: "rgb(0 0 0 / 0.35)",
+		shadow: "rgb(0 0 0 / 0.2)",
 	},
 }
 
@@ -72,6 +72,8 @@ export function mermaidConfig(dark: boolean): MermaidConfig {
 			rankSpacing: 56,
 			curve: "basis",
 		},
+		// A class with no attributes or methods is drawn as just its name.
+		class: { hideEmptyMembersBox: true },
 		sequence: { actorMargin: 56, messageMargin: 36, boxMargin: 8, noteMargin: 12 },
 		themeVariables: {
 			fontFamily: FONT,
@@ -117,6 +119,8 @@ export function mermaidConfig(dark: boolean): MermaidConfig {
 			stateBkg: p.blue.fill,
 			stateLabelColor: p.text,
 			compositeBackground: p.cluster,
+			// The "neo" look draws its own pale-grey drop shadow, which reads as a glow on a dark canvas.
+			dropShadow: `drop-shadow(0 1px 2px ${p.shadow})`,
 			...Object.fromEntries(pieColors.map((color, index) => [`pie${index + 1}`, color])),
 			pieTitleTextColor: p.text,
 			pieSectionTextColor: "#ffffff",

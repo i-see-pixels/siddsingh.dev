@@ -8,6 +8,7 @@ import { Contact } from "@/components/home/sections"
 import { JsonLd } from "@/components/json-ld"
 import { Markdown } from "@/components/markdown"
 import { Panel, PanelContent, Separator } from "@/components/panel"
+import { SectionRail } from "@/components/section-rail"
 import { formatDate, getPost, getPosts } from "@/lib/blog"
 import { siteConfig } from "@/lib/site-config"
 import {
@@ -121,10 +122,11 @@ export default async function BlogPostPage({ params }: Props) {
 					)}
 				</header>
 				<Panel marks={false} className="screen-line-top-none">
-					<PanelContent className="py-8">
+					<PanelContent id="post-body" className="py-8">
 						<Markdown>{post.content}</Markdown>
 					</PanelContent>
 				</Panel>
+				<SectionRail targetId="post-body" />
 			</article>
 			<Separator />
 			<Contact sheet="01" />

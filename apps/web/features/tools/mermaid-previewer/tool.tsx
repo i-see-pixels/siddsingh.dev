@@ -18,6 +18,7 @@ import { mermaid } from "../editor/languages/mermaid"
 import { ErrorCard, FileTab, headerButton, PaneHeader, StatusBar } from "../tool-chrome"
 import { CanvasHint, diagramKind, ExportPill, PreviewLabel, ZoomPill } from "./chrome"
 import { naturalSize, PanZoom, type PanZoomHandle } from "./pan-zoom"
+import { polishSvg } from "./polish"
 import { samples } from "./samples"
 import { sanitizeSvg } from "./sanitize"
 import { codeFromHash } from "./share"
@@ -101,7 +102,7 @@ export function MermaidPreviewerTool() {
 			mermaid.initialize(mermaidConfig(resolvedTheme === "dark"))
 			try {
 				const { svg } = await mermaid.render(`${baseId}-${counter.current++}`, code)
-				if (!cancelled) setState({ status: "ready", svg: sanitizeSvg(svg) })
+				if (!cancelled) setState({ status: "ready", svg: polishSvg(sanitizeSvg(svg)) })
 			} catch (error) {
 				if (cancelled) return
 				const message =
