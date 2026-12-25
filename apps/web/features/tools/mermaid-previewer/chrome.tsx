@@ -140,7 +140,8 @@ export function CanvasHint() {
 	return (
 		<p className="hidden items-center gap-1.5 rounded-full bg-background/70 px-2.5 py-1 text-xs text-muted-foreground backdrop-blur xl:flex">
 			<HandIcon className="size-3.5" />
-			Drag to pan · Ctrl + scroll to zoom
+			<span className="pointer-coarse:hidden">Drag to pan · Ctrl + scroll to zoom</span>
+			<span className="hidden pointer-coarse:inline">Drag to pan · Pinch to zoom</span>
 		</p>
 	)
 }

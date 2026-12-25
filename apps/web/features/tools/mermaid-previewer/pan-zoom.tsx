@@ -11,7 +11,8 @@ import {
 	useState,
 } from "react"
 
-type View = { x: number; y: number; scale: number }
+type Point = { x: number; y: number }
+type View = Point & { scale: number }
 
 export type PanZoomHandle = {
 	zoomBy: (factor: number) => void
@@ -24,6 +25,19 @@ const MAX_SCALE = 4
 const FIT_PADDING_X = 48
 /** Extra room top and bottom for the floating export and zoom controls. */
 const FIT_PADDING_Y = 120
+/** How far, in pixels, a finger may move and still count as a tap. */
+const TAP_SLOP = 10
+const DOUBLE_TAP_MS = 300
+const DOUBLE_TAP_SLOP = 30
+const DOUBLE_TAP_ZOOM = 2
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+/** The midpoint of the first two pointers and how far apart they are (0 for one). */
+function gestureOf(pointers: Map<number, Point>) {
+	const [a = { x: 0, y: 0 }, b = a] = [...pointers.values()]
+	return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: distance(a, b) }
+}
 
 /** Natural size of a Mermaid SVG, read from its viewBox. */
 export function naturalSize(svg: string) {
@@ -33,8 +47,9 @@ export function naturalSize(svg: string) {
 
 /**
  * A fixed viewport the diagram is panned and zoomed inside. Drag to pan, wheel
- * to pan, Ctrl/Cmd + wheel (or a trackpad pinch) to zoom. The diagram never
- * changes the size of the viewport.
+ * to pan, Ctrl/Cmd + wheel (or a trackpad pinch) to zoom. On touch screens, one
+ * finger pans, two fingers pinch to zoom and a double tap zooms in. The diagram
+ * never changes the size of the viewport.
  */
 export function PanZoom({
 	svg,
@@ -51,7 +66,11 @@ export function PanZoom({
 	const viewportRef = useRef<HTMLDivElement>(null)
 	const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 })
 	const [dragging, setDragging] = useState(false)
-	const drag = useRef({ x: 0, y: 0, originX: 0, originY: 0 })
+	/** Every mouse button or finger currently down on the viewport. */
+	const pointers = useRef(new Map<number, Point>())
+	/** Where a touch that may still turn out to be a tap began. */
+	const tapStart = useRef<Point | null>(null)
+	const lastTap = useRef<(Point & { time: number }) | null>(null)
 	const size = naturalSize(svg)
 	const viewRef = useRef(view)
 	viewRef.current = view
@@ -142,38 +161,71 @@ export function PanZoom({
 	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0) return
 		event.currentTarget.setPointerCapture(event.pointerId)
-		drag.current = {
-			x: event.clientX,
-			y: event.clientY,
-			originX: viewRef.current.x,
-			originY: viewRef.current.y,
-		}
+		const point = { x: event.clientX, y: event.clientY }
+		pointers.current.set(event.pointerId, point)
+		// A second finger makes this a pinch, so neither finger counts as a tap.
+		tapStart.current =
+			event.pointerType === "touch" && pointers.current.size === 1 ? point : null
+		if (pointers.current.size > 1) lastTap.current = null
 		setDragging(true)
 	}
 
 	const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-		if (!dragging) return
-		const { x, y, originX, originY } = drag.current
+		if (!pointers.current.has(event.pointerId)) return
+		const before = gestureOf(pointers.current)
+		const point = { x: event.clientX, y: event.clientY }
+		pointers.current.set(event.pointerId, point)
+		const after = gestureOf(pointers.current)
+		if (tapStart.current && distance(tapStart.current, point) > TAP_SLOP)
+			tapStart.current = null
+
 		setView((current) => ({
 			...current,
-			x: originX + event.clientX - x,
-			y: originY + event.clientY - y,
+			x: current.x + after.x - before.x,
+			y: current.y + after.y - before.y,
 		}))
+		if (before.spread > 0 && after.spread > 0) {
+			const rect = event.currentTarget.getBoundingClientRect()
+			zoomAt(after.spread / before.spread, after.x - rect.left, after.y - rect.top)
+		}
+	}
+
+	const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+		if (!pointers.current.delete(event.pointerId)) return
+		// Lifting one finger of a pinch carries on as a pan with the other.
+		if (pointers.current.size === 0) setDragging(false)
+
+		const tapped = event.type === "pointerup" && tapStart.current
+		tapStart.current = null
+		if (!tapped) return
+		const tap = { x: event.clientX, y: event.clientY, time: event.timeStamp }
+		const previous = lastTap.current
+		if (
+			previous &&
+			tap.time - previous.time < DOUBLE_TAP_MS &&
+			distance(previous, tap) < DOUBLE_TAP_SLOP
+		) {
+			lastTap.current = null
+			const rect = event.currentTarget.getBoundingClientRect()
+			zoomAt(DOUBLE_TAP_ZOOM, tap.x - rect.left, tap.y - rect.top)
+		} else {
+			lastTap.current = tap
+		}
 	}
 
 	return (
 		<div
 			ref={viewportRef}
 			role="img"
-			aria-label="Diagram preview. Drag to pan, Ctrl and scroll to zoom."
+			aria-label="Diagram preview. Drag to pan, pinch or Ctrl and scroll to zoom."
 			className={cn(
 				"dot-grid relative size-full touch-none overflow-hidden select-none",
 				dragging ? "cursor-grabbing" : "cursor-grab",
 			)}
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
-			onPointerUp={() => setDragging(false)}
-			onPointerCancel={() => setDragging(false)}
+			onPointerUp={onPointerEnd}
+			onPointerCancel={onPointerEnd}
 		>
 			{svg ? (
 				<div
